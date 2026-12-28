@@ -305,7 +305,8 @@ def test_filters_narrow_the_open_list(visit):
         pytest.skip("this conference has no filters")
     page.locator("#panel .item").first.click()
     before = page.evaluate("visiblePapers().length")
-    page.locator("#presentation-filters button, #location-filters button").nth(1).click()
+    # A row with a single value stays hidden, so which rows show depends on the conference.
+    page.locator(".filter-row:not([hidden]) button").nth(1).click()
     after = page.evaluate("visiblePapers().length")
     assert after < before
     expect(page.locator("#panel .hint").first).to_contain_text(f"{after:,} of {before:,}")
