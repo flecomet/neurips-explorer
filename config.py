@@ -8,6 +8,8 @@ PAPERS_PATH = f"data/{SLUG}_papers.json"
 EMBEDDINGS_PATH = f"data/{SLUG}_specter2.npy"
 LAYOUT_PATH = f"data/{SLUG}_layout.json"
 SITE_DIR = "site"
+# Readable names for the generated topic labels, read by build_site.py.
+TOPIC_NAMES_PATH = f"data/{SLUG}_topic_names.json"
 
 # Values substituted into templates/index.html by build_site.py.
 REPO_URL = "https://github.com/flecomet/neurips-explorer"
@@ -25,10 +27,16 @@ VENUES = {
     "Position": "NeurIPS.cc/2026/Position_Paper_Track",
 }
 
+# Listing sources outside the main tracks, and the label each one gets on the site.
+OTHER_PROGRAMMES = {
+    "mlrc-2026": "Reproducibility",
+    "neurips2026-bridging-the-future": "Outreach",
+}
+
 OPENREVIEW_API = "https://api2.openreview.net"
 OPENREVIEW_URL = "https://openreview.net"
 
-# neurips.cc virtual site (used while OpenReview has not released the 2026 papers). Its listing
+# neurips.cc virtual site, the source of the published data. Its listing
 # pages build their cards with JavaScript from two JSON files, which are read directly.
 SITE_URL = "https://neurips.cc"
 SITE_YEAR = 2026

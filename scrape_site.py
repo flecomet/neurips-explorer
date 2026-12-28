@@ -2,8 +2,7 @@
 
 Writes data/neurips_2026_papers.json in the same format as scrape.py (OpenReview). The site's
 listing pages are rendered by JavaScript from two JSON files (papers and abstracts), which this
-script downloads directly. Fields the site does not provide (keywords, TL;DR, primary area,
-PDF) stay empty. The JSON layout was not known when this was written, so field names are
+script downloads directly. Fields the site does not provide (keywords, TL;DR) stay empty. The JSON layout was not known when this was written, so field names are
 looked up from lists of likely candidates and the structure is printed on every run.
 
     python scrape_site.py           # full scrape
@@ -45,11 +44,12 @@ DECISION_KEYS = ["decision"]
 URL_KEYS = ["virtualsite_url", "url", "paper_url", "sourceurl"]
 # Fields that may name the location, tried in this order (titles are not searched: a paper
 # can mention Paris without being presented there).
+MERGED_FIELDS = ("site", "authors", "abstract", "track", "area", "forum", "code", "slides", "poster")
 LOCATION_KEYS = ["location", "loc", "site", "session", "session_name", "room_name", "room", "venue"]
 
 
 def clean(text):
-    return " ".join(str(text).split())
+    return " ".join(html.unescape(str(text)).split())
 
 
 def first(rec, keys):
@@ -141,8 +141,40 @@ def enrich_authors(papers, records):
     return out
 
 
+def web_url(value):
+    """A usable http(s) address from an author-supplied field, or ""."""
+    url = re.sub(r"\s*([/:.?=&])\s*", r"\1", str(value or "").strip())
+    if re.match(r"[\w-]+(\.[\w-]+)+/", url) or re.fullmatch(r"[\w-]+(\.[\w-]+)+", url):
+        url = "https://" + url
+    return url if re.fullmatch(r"https?://[\w-]+(\.[\w-]+)+(:\d+)?([/?#]\S*)?", url) else ""
+
+
+def links(rec):
+    """Released material of a paper: OpenReview page, code or project page, slides and poster."""
+    def openreview(url):
+        found = re.match(r"https?://openreview\.net/(?:forum|pdf)\?id=([\w-]+)", url)
+        return f"{config.OPENREVIEW_URL}/forum?id={found.group(1)}" if found else ""
+
+    def media(kind):
+        for m in rec.get("eventmedia") or []:
+            path = m.get("uri") or m.get("file")
+            if m.get("type") == kind and m.get("visible") and path:
+                return urljoin(config.SITE_URL, path)
+        return ""
+
+    own = web_url(rec.get("url"))
+    return {
+        "forum": openreview(web_url(rec.get("paper_url"))) or openreview(own),
+        "code": "" if openreview(own) or "neurips.cc/" in own else own,
+        "slides": media("PDF"),
+        "poster": media("Poster"),
+    }
+
+
 def track(rec):
     source = str(rec.get("sourceurl") or "")
+    if source in config.OTHER_PROGRAMMES:
+        return config.OTHER_PROGRAMMES[source]
     if re.fullmatch(rf"journal-track/NeurIPS_{config.SITE_YEAR}-Posters_(TMLR|JMLR|AoS)\.xlsx", source):
         return "Journal"
     url = urlparse(source)
@@ -217,11 +249,13 @@ def parse_events(records, abstracts):
             "id": str(rid),
             "title": title,
             "authors": author_names(first(rec, AUTHOR_KEYS)),
-            "abstract": clean(first(rec, ABSTRACT_KEYS)) or abstracts.get(str(rid), ""),
+            "abstract": clean(first(rec, ABSTRACT_KEYS) or abstracts.get(str(rid), "")),
             "kind": kind if has_type else "poster",
             "site": location(rec),
             "url": event_url(rec, kind),
             "track": track(rec),
+            "area": clean(rec.get("topic") or "").replace("->", " > "),
+            **links(rec),
         }
         details = author_details(first(rec, AUTHOR_KEYS))
         if details:
@@ -229,13 +263,13 @@ def parse_events(records, abstracts):
         key = title_key(title)
         old = best.get(key)
         if old is None or RANK.get(cand["kind"], -1) > RANK.get(old["kind"], -1):
-            for field in ("site", "authors", "abstract", "track"):  # keep what the other event knew
+            for field in MERGED_FIELDS:  # keep what the other event knew
                 cand[field] = cand[field] or (old or {}).get(field, "")
             if old and not cand.get("author_details") and cand["authors"] == old["authors"] and old.get("author_details"):
                 cand["author_details"] = old["author_details"]
             best[key] = cand
         else:
-            for field in ("site", "authors", "abstract", "track"):
+            for field in MERGED_FIELDS:
                 old[field] = old[field] or cand[field]
             if not old.get("author_details") and old["authors"] == cand["authors"] and details:
                 old["author_details"] = details
@@ -376,11 +410,15 @@ def to_paper(p, abstract):
         "title": p["title"],
         "authors": p["authors"],
         "abstract": abstract,
-        "pdf_link": "",
-        "forum_link": p["url"],
+        "pdf_link": p.get("forum", "").replace("/forum?", "/pdf?"),
+        "forum_link": p.get("forum") or p["url"],
+        "page_link": p["url"],
+        "code_link": p.get("code", ""),
+        "slides_link": p.get("slides", ""),
+        "poster_link": p.get("poster", ""),
         "keywords": [],
         "tldr": "",
-        "area": "",
+        "area": p.get("area", ""),
         "decision": p["kind"],
         "track": p.get("track", ""),
         "site": p["site"],
@@ -399,7 +437,7 @@ def keep_previous(papers, path, session=None):
         return papers
     out = list(papers)
     by_title = {title_key(p["title"]): p for p in out}
-    have = {p["id"] for p in out}
+    by_id = {p["id"]: p for p in out}
     missing = []
     merged = 0
 
@@ -420,7 +458,13 @@ def keep_previous(papers, path, session=None):
         if target is not None:
             merge_aliases(target, old)
             merged += 1
-        elif old["id"] not in have:
+            continue
+        # A camera-ready version can change the title but keeps the event identifier.
+        target = next((by_id[i] for i in [old["id"], *old.get("aliases", [])] if i in by_id), None)
+        if target is not None:
+            merge_aliases(target, old)
+            merged += 1
+        else:
             missing.append(old)
 
     kept = 0

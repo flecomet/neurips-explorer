@@ -24,7 +24,10 @@ def main():
     n_papers = len(papers)
     print(f"Loaded {n_papers} papers from {config.PAPERS_PATH}")
 
-    device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+    if torch.cuda.is_available():
+        device = torch.device("cuda")
+    else:
+        device = torch.device("mps" if torch.backends.mps.is_available() else "cpu")
     use_fp16 = device.type == "cuda"
     print(f"Using device={device}, fp16={use_fp16}")
 

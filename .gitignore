@@ -5,4 +5,5 @@ artifacts/
 site/data.json
 site/details.json
 site/index.html
+site/preview.png
 .DS_Store

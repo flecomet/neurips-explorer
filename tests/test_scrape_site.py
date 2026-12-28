@@ -224,7 +224,7 @@ def test_parse_events_basics():
         "id": "1", "title": "Paper One", "authors": "A B", "abstract": ABS.strip(),
         "kind": "poster", "site": "Sydney",
         "url": "https://neurips.cc/virtual/2026/poster/1",
-        "track": "",
+        "track": "", "area": "", "forum": "", "code": "", "slides": "", "poster": "",
     }]
 
 
@@ -338,3 +338,91 @@ def test_keep_previous_verifies_missing_pages_and_rejects_changed_titles(tmp_pat
     assert merged[0]["abstract"] == ABS.strip()
     assert merged[0]["authors"] == "Alice, Bob"
     assert merged[0]["site"] == "Atlanta"
+
+
+FORUM = "https://openreview.net/forum?id=8o41Tc7xo4"
+
+
+def test_released_papers_link_to_openreview_and_keep_their_conference_page():
+    event = scrape_site.parse_events([rec(paper_url=FORUM, virtualsite_url="/virtual/2026/poster/1")], {})[0]
+    paper = scrape_site.to_paper(event, ABS)
+    assert paper["forum_link"] == FORUM
+    assert paper["pdf_link"] == "https://openreview.net/pdf?id=8o41Tc7xo4"
+    assert paper["page_link"] == "https://neurips.cc/virtual/2026/poster/1"
+
+
+def test_paper_without_openreview_record_links_to_its_conference_page():
+    paper = scrape_site.to_paper(scrape_site.parse_events([rec()], {})[0], ABS)
+    assert paper["forum_link"] == paper["page_link"] == "https://neurips.cc/virtual/2026/poster/1"
+    assert paper["pdf_link"] == ""
+
+
+def test_journal_paper_uses_the_openreview_link_from_its_url_field():
+    links = scrape_site.links(rec(url="https: // openreview. net/ forum? id= PgouBhL7IR"))
+    assert links["forum"] == "https://openreview.net/forum?id=PgouBhL7IR"
+    assert links["code"] == ""
+
+
+@pytest.mark.parametrize(("raw", "expected"), [
+    ("https://github.com/a/b", "https://github.com/a/b"),
+    ("github.com/a/b", "https://github.com/a/b"),
+    ("https://github.com/a/ b-c", "https://github.com/a/b-c"),
+    ("https://github.com/Flying Cloud/x", ""),
+    ("javascript:alert(1)", ""),
+    ("coming soon", ""),
+    (None, ""),
+])
+def test_author_supplied_links_are_normalised_or_dropped(raw, expected):
+    assert scrape_site.web_url(raw) == expected
+
+
+def test_poster_and_slides_come_from_visible_media():
+    media = [
+        {"type": "Poster", "file": "/media/PosterPDFs/1-thumb.png", "visible": False},
+        {"type": "Poster", "file": "/media/PosterPDFs/1.png", "visible": True},
+        {"type": "PDF", "name": "Slides", "uri": "/media/neurips-2026/Slides/1.pdf", "visible": True},
+    ]
+    found = scrape_site.links(rec(eventmedia=media))
+    assert found["poster"] == "https://neurips.cc/media/PosterPDFs/1.png"
+    assert found["slides"] == "https://neurips.cc/media/neurips-2026/Slides/1.pdf"
+
+
+def test_topic_becomes_the_research_area():
+    event = scrape_site.parse_events([rec(topic="Computer Vision->Image and Video Generation")], {})[0]
+    assert scrape_site.to_paper(event, ABS)["area"] == "Computer Vision > Image and Video Generation"
+
+
+@pytest.mark.parametrize("order", [1, -1])
+def test_oral_and_poster_events_pool_their_links(order):
+    poster = rec(paper_url=FORUM, topic="Theory->Learning Theory", url="https://github.com/a/b")
+    oral = rec(id=2, eventtype="Oral", eventmedia=[{"type": "PDF", "uri": "/s.pdf", "visible": True}])
+    paper = scrape_site.to_paper(scrape_site.parse_events([poster, oral][::order], {})[0], ABS)
+    assert paper["forum_link"] == FORUM and paper["area"] == "Theory > Learning Theory"
+    assert paper["code_link"] == "https://github.com/a/b" and paper["slides_link"] == "https://neurips.cc/s.pdf"
+
+
+@pytest.mark.parametrize(("source", "expected"), [
+    ("mlrc-2026", "Reproducibility"),
+    ("neurips2026-bridging-the-future", "Outreach"),
+])
+def test_smaller_programmes_have_a_track(source, expected):
+    assert scrape_site.track(rec(sourceurl=source)) == expected
+
+
+def test_html_entities_are_decoded_in_names_and_text():
+    event = scrape_site.parse_events(
+        [rec(name="A &amp; B", authors=[{"fullname": "Sean O&#x27;Neil"}], abstract=ABS + "x &lt; y")], {})[0]
+    assert event["title"] == "A & B" and event["authors"] == "Sean O'Neil"
+    assert event["abstract"].endswith("x < y")
+
+
+def test_renamed_paper_keeps_its_old_identifier(tmp_path):
+    path = tmp_path / "papers.json"
+    path.write_text(json.dumps([{"id": "nc1", "title": "Submission title", "aliases": ["nc0"]}]))
+    merged = scrape_site.keep_previous([{"id": "nc1", "title": "Camera-ready title"}], str(path))
+    assert merged == [{"id": "nc1", "title": "Camera-ready title", "aliases": ["nc0"]}]
+
+
+def test_abstracts_from_the_second_file_are_cleaned_too():
+    event = scrape_site.parse_events([rec()], {"1": "first\nsecond &lt; third"})[0]
+    assert event["abstract"] == "first second < third"

@@ -34,6 +34,7 @@ jobs:
         with:
           node-version: '22'
       - run: pip install -r requirements-dev.txt
+      - run: python -m playwright install --with-deps chromium
       - run: python -m pytest -q
       - run: python sync_template.py "sisters/${{ matrix.repo }}" --test
 
@@ -70,6 +71,7 @@ jobs:
         with:
           node-version: '22'
       - run: pip install -r requirements-dev.txt
+      - run: python -m playwright install --with-deps chromium
       # Recheck the latest branches because another push may arrive while this job waits.
       - run: python -m pytest -q
       - run: python sync_template.py "sisters/${{ matrix.repo }}" --test

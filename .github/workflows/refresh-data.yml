@@ -51,7 +51,7 @@ jobs:
       - name: Scrape neurips.cc
         if: ${{ inputs.source == 'neurips.cc' }}
         run: python scrape_site.py
-      # OpenReview has not released the 2026 papers, and it blocks scripts on GitHub runners.
+      # OpenReview blocks scripts on GitHub runners with a human-verification page.
       - name: Scrape OpenReview
         if: ${{ inputs.source == 'openreview' }}
         env:

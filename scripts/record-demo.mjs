@@ -91,6 +91,9 @@ try {
       [
         "--headless=new",
         "--no-sandbox",
+        // Without these, Chromium asks macOS for its keychain entry and a password dialog appears.
+        "--use-mock-keychain",
+        "--password-store=basic",
         "--hide-scrollbars",
         `--window-size=${WIDTH},${HEIGHT}`,
         `--remote-debugging-port=${DEBUG_PORT}`,
