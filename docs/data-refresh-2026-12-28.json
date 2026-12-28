@@ -1,0 +1,87 @@
+{
+  "date": "2026-12-28",
+  "source": [
+    "https://neurips.cc/static/virtual/data/neurips-2026-orals-posters.json",
+    "https://neurips.cc/static/virtual/data/neurips-2026-abstracts.json"
+  ],
+  "listing_sha256": "b9ce02835a0a2194a7fe354a10e7a1664e08123d0e302478f11a165d0b85bf6b",
+  "abstracts_sha256": "69b99beed74f03cd93ec8429b5d041a40f04a6817e5b774caf592a7d062992f7",
+  "listing_events": 9273,
+  "papers": 9110,
+  "previous_papers": 9110,
+  "renamed_since_previous": 926,
+  "revised_abstracts_since_previous": 5601,
+  "excluded_previous": [
+    {
+      "id": "nc139129",
+      "title": "OTel: Open Telco AI Datasets, Benchmarks, and Models"
+    },
+    {
+      "id": "nc139243",
+      "title": "When the Most Disruptive Messages Are Safe to Prune in Aggregate: Functional Analysis of Communication Pruning in Two-Agent LLM Systems"
+    },
+    {
+      "id": "nc149187",
+      "title": "Beyond difficulties: Insights for provably efficient design of autocurriculum in RLVR"
+    },
+    {
+      "id": "nc149205",
+      "title": "Tesserae and MoDiCo: A Billion-Fragment Dataset and Multi-Branch Architecture for File Fragment Classification"
+    },
+    {
+      "id": "nc152499",
+      "title": "Grounding Driving VLA via Inverse Kinematics"
+    },
+    {
+      "id": "nc152989",
+      "title": "How Does Cutout Benefit Out-of-Distribution Generalization?"
+    },
+    {
+      "id": "nc153347",
+      "title": "UECO: A Unified Encoder with Structure-Aware Attention Mixture via Iterative Edge Evolving for Neural Combinatorial Optimization"
+    },
+    {
+      "id": "nc155966",
+      "title": "Policy Regret Minimization in Partially Observable Markov Games"
+    },
+    {
+      "id": "nc156800",
+      "title": "VLMGuard: Bootstrapping Malicious Prompt Detectors from Unlabeled Vision-Language Prompts in the Wild"
+    }
+  ],
+  "aliases": 128,
+  "coverage": {
+    "author_details": 9110,
+    "area": 8523,
+    "pdf_link": 9068,
+    "code_link": 3441,
+    "slides_link": 1415,
+    "poster_link": 4734
+  },
+  "tracks": {
+    "Outreach": 6,
+    "E&D": 970,
+    "Position": 137,
+    "Main": 7894,
+    "Journal": 87,
+    "Reproducibility": 16
+  },
+  "presentation": {
+    "poster": 8643,
+    "spotlight": 334,
+    "oral": 133
+  },
+  "locations": {
+    "Paris": 1273,
+    "Atlanta": 1769,
+    "Sydney": 6062,
+    "Unknown": 6
+  },
+  "embeddings": {
+    "model": "allenai/specter2_base with the allenai/specter2 proximity adapter",
+    "papers_with_unchanged_text": 3007,
+    "their_minimum_cosine_with_previous_vectors": 0.9999998
+  },
+  "topics": 54,
+  "papers_between_topics": 3421
+}
