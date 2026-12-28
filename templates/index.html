@@ -269,7 +269,7 @@ function baseLayout() {
 function relayoutTheme() {
   const bg = cssVar("--bg");
   Plotly.relayout(plotEl, { paper_bgcolor: bg, plot_bgcolor: bg, "font.color": cssVar("--text") });
-  Plotly.restyle(plotEl, { "marker.color": cssVar("--text") }, [1]);
+  Plotly.restyle(plotEl, { "marker.line.color": cssVar("--text") }, [1]);
 }
 
 function initPlot() {
@@ -281,10 +281,11 @@ function initPlot() {
     unselected: { marker: { opacity: 0.07 } },
     hovertemplate: "<b>%{text}</b><extra></extra>",
   };
-  // Second trace: a ring around the selected paper.
+  // Second trace: a ring around the selected paper. A circle with a clear fill, not "circle-open": Plotly
+  // reads that symbol back from a canvas, and a browser that blocks this shows a solid square.
   const ring = {
     type: "scattergl", mode: "markers", x: [], y: [], hoverinfo: "skip",
-    marker: { symbol: "circle-open", size: 18, line: { width: 2.5 }, color: cssVar("--text") },
+    marker: { size: 18, color: "rgba(0,0,0,0)", line: { width: 2.5, color: cssVar("--text") } },
   };
   return Plotly.newPlot(plotEl, [mainTrace, ring], baseLayout(), {
     responsive: true, displaylogo: false, scrollZoom: true,
