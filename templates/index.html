@@ -5,26 +5,35 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>@@NAME@@ Explorer</title>
 <meta name="description" content="Interactive 2D semantic map of @@NAME@@ papers, built from SPECTER2 embeddings. Search, browse by topic, find similar papers.">
+<link rel="canonical" href="@@PAGES_URL@@">
 <meta property="og:title" content="@@NAME@@ Explorer">
 <meta property="og:description" content="Interactive 2D semantic map of @@NAME@@ papers. Nearby points are similar papers.">
 <meta property="og:type" content="website">
-<script src="https://cdn.plot.ly/plotly-gl2d-2.35.2.min.js" charset="utf-8"></script>
+<meta property="og:url" content="@@PAGES_URL@@">
+<meta property="og:image" content="@@PAGES_URL@@preview.png">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#111111" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#fafafa" media="(prefers-color-scheme: light)">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23171a21'/%3E%3Ccircle cx='11' cy='11' r='4.5' fill='%236ea8fe'/%3E%3Ccircle cx='22' cy='13' r='3.5' fill='%23f2a65a'/%3E%3Ccircle cx='14' cy='22' r='3.8' fill='%237bd88f'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.22/dist/katex.min.css" integrity="sha384-5TcZemv2l/9On385z///+d7MSYlvIEw9FuZTIdZ14vJLqWphw7e7ZPuOiCHJcFCP" crossorigin="anonymous">
+<script defer src="https://cdn.plot.ly/plotly-gl2d-2.35.2.min.js" charset="utf-8" integrity="sha384-Jen8/ApaIs4Y36FyN9zx03vemDsJF5c2Tht5wJfs5Wf0Cca/kecrs5wHtFmQjP80" crossorigin="anonymous"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.22/dist/katex.min.js" integrity="sha384-cMkvdD8LoxVzGF/RPUKAcvmm49FQ0oxwDF3BGKtDXcEc+T1b2N+teh/OJfpU0jr6" crossorigin="anonymous"></script>
 <style>
   :root {
     color-scheme: dark;
-    --bg: #111; --bg2: #1a1a1a; --border: #2a2a2a; --text: #eee; --muted: #9a9a9a;
-    --faint: #777; --accent: #6ea8fe; --button: #2b6cb0; --chip: #262626; --hover: #222;
+    --bg: #111; --bg2: #1a1a1a; --border: #2a2a2a; --text: #eee; --muted: #a3a3a3;
+    --faint: #8f8f8f; --accent: #6ea8fe; --button: #2b6cb0; --chip: #262626; --hover: #222;
     --noise: #666;
   }
   :root[data-theme="light"] {
     color-scheme: light;
-    --bg: #fafafa; --bg2: #fff; --border: #ddd; --text: #1a1a1a; --muted: #666;
-    --faint: #888; --accent: #1c64d4; --button: #1c64d4; --chip: #eee; --hover: #f0f0f0;
+    --bg: #fafafa; --bg2: #fff; --border: #ddd; --text: #1a1a1a; --muted: #595959;
+    --faint: #6b6b6b; --accent: #1c64d4; --button: #1c64d4; --chip: #eee; --hover: #f0f0f0;
     --noise: #bbb;
   }
   * { box-sizing: border-box; }
   body {
-    margin: 0; height: 100vh; display: flex; flex-direction: column;
+    margin: 0; height: 100vh; height: 100dvh; display: flex; flex-direction: column;
     background: var(--bg); color: var(--text);
     font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
   }
@@ -46,28 +55,45 @@
   button:disabled { opacity: .5; cursor: default; }
   #hits { color: var(--muted); font-size: 13px; min-width: 80px; }
   .spacer { flex: 1; }
+  #btn-theme { width: 34px; padding: 6px 0; text-align: center; }
+  #btn-filters { display: none; }
+  .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   header a { color: var(--muted); font-size: 13px; text-decoration: none; }
   header a:hover { text-decoration: underline; }
-  #filters { padding: 8px 16px; border-bottom: 1px solid var(--border); }
-  #filters[hidden] { display: none; }
-  .filter-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 3px 0; }
-  .filter-row[hidden] { display: none; }
-  .filter-row > span { min-width: 100px; font-size: 13px; color: var(--muted); }
-  .filter-row button { font-size: 12px; padding: 4px 9px; border-radius: 999px; }
-  .filter-row button[aria-pressed="true"] { border-color: var(--accent); background: var(--chip); }
-  #filter-count { font-size: 12px; color: var(--muted); }
+  #filters {
+    display: flex; flex-wrap: wrap; align-items: center; gap: 6px 22px;
+    padding: 7px 16px; border-bottom: 1px solid var(--border);
+  }
+  #filters[hidden], .filter-row[hidden] { display: none; }
+  .filter-row { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; }
+  .filter-row > span, .filter-row > label { margin-right: 3px; font-size: 12px; color: var(--muted); }
+  .filter-row button, .filter-row select { font-size: 12px; padding: 3px 9px; border-radius: 999px; }
+  .filter-row select { max-width: 230px; }
+  .filter-row button[aria-pressed="true"], .filter-row select.active { border-color: var(--accent); background: var(--chip); }
+  #clear-filters { font-size: 12px; padding: 3px 9px; }
+  #filter-count { font-size: 12px; color: var(--muted); margin-left: auto; }
   .dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; flex: none; }
   main { display: flex; flex: 1; min-height: 0; }
-  #plot { flex: 1 1 620px; min-width: 0; }
+  #plot { flex: 1 1 620px; min-width: 0; min-height: 0; }
+  /* A halo in the page colour keeps topic names readable without boxes that hide the points. */
+  #plot .annotation-text { paint-order: stroke; stroke: var(--bg); stroke-width: 3.5px; stroke-linejoin: round; font-weight: 600; }
   #panel {
     flex: 0 0 400px; overflow-y: auto;
     padding: 16px; border-left: 1px solid var(--border); font-size: 14px; line-height: 1.5;
   }
-  #panel h2 { font-size: 16px; margin: 0 0 8px; line-height: 1.35; }
+  #panel:focus { outline: none; }
+  #panel > p:first-child { margin-top: 0; }
+  #panel h2 { font-size: 17px; margin: 0 0 8px; line-height: 1.35; overflow-wrap: anywhere; }
   #panel h3 { font-size: 13px; margin: 18px 0 6px; color: var(--muted); font-weight: 600; text-transform: uppercase; letter-spacing: .04em; }
   .authors { display: flex; flex-wrap: wrap; gap: 5px; margin: 0 0 12px; }
   .authors button { font-size: 12px; padding: 3px 8px; border-radius: 999px; color: var(--accent); background: var(--chip); }
-  .abstract { color: var(--text); opacity: .85; }
+  .abstract { color: var(--text); opacity: .9; overflow-wrap: anywhere; }
+  .abstract .katex { font-size: 1.05em; }
+  .notice { padding: 8px 10px; border: 1px solid var(--border); border-left: 3px solid var(--accent); border-radius: 6px; background: var(--bg2); }
+  .credits { display: none; margin-top: 20px; font-size: 12px; }
+  .spinner { width: 22px; height: 22px; margin: 32px auto 12px; border: 3px solid var(--border); border-top-color: var(--accent); border-radius: 50%; animation: spin .9s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  @media (prefers-reduced-motion: reduce) { .spinner { animation-duration: 4s; } }
   .tldr { font-style: italic; margin: 0 0 12px; }
   .hint { color: var(--faint); }
   .actions { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
@@ -82,8 +108,12 @@
   .chips button { font-size: 12px; padding: 2px 9px; border-radius: 10px; background: var(--chip); border-color: transparent; color: var(--muted); }
   .author-suggestions { max-height: 200px; overflow-y: auto; }
   ul.list { list-style: none; margin: 0; padding: 0; }
-  ul.list li { display: flex; gap: 8px; align-items: baseline; padding: 6px 8px; margin: 0 -8px; border-radius: 6px; cursor: pointer; }
+  ul.list li { display: flex; gap: 8px; align-items: baseline; margin: 0 -8px; padding: 0 8px; border-radius: 6px; }
   ul.list li:hover { background: var(--hover); }
+  ul.list .item {
+    display: flex; flex: 1; gap: 8px; align-items: baseline; min-width: 0; margin: 0 -8px; padding: 6px 8px;
+    border: 0; background: none; text-align: left; line-height: 1.45; overflow-wrap: anywhere;
+  }
   ul.list li .n { color: var(--faint); font-size: 12px; margin-left: auto; flex: none; }
   ul.list li .dot { transform: translateY(1px); }
   ul.list li .sub { display: block; color: var(--faint); font-size: 12px; }
@@ -92,37 +122,56 @@
   .link { background: none; border: none; color: var(--accent); padding: 0; font-size: 13px; }
   footer { padding: 10px 16px; color: var(--faint); font-size: 12px; border-top: 1px solid var(--border); }
   footer a { color: var(--muted); }
+  @media (max-width: 1100px) { #panel { flex-basis: 340px; } }
+  /* Phones and narrow windows: map above, panel below, both always on screen. */
   @media (max-width: 800px) {
-    body { height: auto; min-height: 100vh; }
+    header { gap: 8px; padding: 8px 12px; }
+    h1 { flex: 1; font-size: 16px; }
+    #btn-saved .word { display: none; }
+    .spacer, header > a, #btn-topics { display: none; }
+    #btn-filters { display: inline-block; order: 1; }
+    #btn-saved { order: 2; }
+    #btn-theme { order: 3; }
+    #search { order: 4; flex: 1 1 160px; max-width: none; min-width: 0; font-size: 16px; }
+    #search-scope { order: 5; max-width: 118px; }
+    #hits { order: 6; flex-basis: 100%; }
+    #hits:empty { display: none; }
+    #filters { display: none; gap: 8px; padding: 8px 12px; max-height: 42vh; overflow-y: auto; }
+    #filters.open { display: flex; }
     main { flex-direction: column; }
-    #plot { flex: none; height: 60vh; }
-    #panel { flex: none; border-left: none; border-top: 1px solid var(--border); }
+    #plot { flex: 42 1 0; }
+    #panel { flex: 58 1 0; border-left: none; border-top: 1px solid var(--border); padding: 12px; }
+    footer { display: none; }
+    .credits { display: block; }
   }
+  @media (max-width: 360px) { h1 small { display: none; } }
 </style>
 </head>
 <body>
 <header>
   <h1>@@NAME@@ <small>Explorer</small></h1>
   <input id="search" type="search" placeholder="Search titles, authors, affiliations, abstracts…  ( / )" autocomplete="off" disabled aria-label="Search papers">
-  <label class="hint" for="search-scope">Search in</label>
+  <label class="sr-only" for="search-scope">Search in</label>
   <select id="search-scope"><option value="all">All fields</option><option value="authors">Authors &amp; affiliations</option></select>
   <span id="hits" aria-live="polite"></span>
-  <button id="btn-topics" title="Browse topics">Topics</button>
-  <button id="btn-saved" title="Saved papers">★ Saved <span id="saved-n">0</span></button>
+  <button id="btn-topics" type="button" title="Browse topics and reset the map">Topics</button>
+  <button id="btn-filters" type="button" aria-expanded="false" aria-controls="filters">Filters</button>
+  <button id="btn-saved" type="button" title="Saved papers" aria-label="Saved papers">★ <span class="word">Saved </span><span id="saved-n">0</span></button>
   <span class="spacer"></span>
-  <button id="btn-theme" title="Toggle light/dark theme">Theme</button>
+  <button id="btn-theme" type="button" title="Switch between light and dark" aria-label="Switch between light and dark">◐</button>
   <a href="@@REPO_URL@@" target="_blank" rel="noopener">GitHub</a>
 </header>
-<div id="filters" aria-label="Paper filters">
+<div id="filters" role="region" aria-label="Paper filters">
   <div id="location-filters" class="filter-row" role="group" aria-label="Location"></div>
   <div id="presentation-filters" class="filter-row" role="group" aria-label="Presentation"></div>
   <div id="track-filters" class="filter-row" role="group" aria-label="Track"></div>
+  <div id="area-filters" class="filter-row"></div>
   <button id="clear-filters" type="button">Clear filters</button>
   <span id="filter-count" aria-live="polite"></span>
 </div>
 <main>
   <div id="plot"></div>
-  <aside id="panel"><p class="hint">Loading papers…</p></aside>
+  <aside id="panel" tabindex="-1" aria-label="Topics, results and paper details"><div class="spinner"></div><p class="hint" style="text-align:center">Loading papers…</p><noscript>This map needs JavaScript.</noscript></aside>
 </main>
 <footer>
   Derived from <a href="https://github.com/dataplayer12/cvpr-explorer" target="_blank" rel="noopener">dataplayer12/cvpr-explorer</a>.
@@ -150,12 +199,17 @@ let selectedAuthors = [];
 const selectedSites = new Set();
 const selectedDecisions = new Set();
 const selectedTracks = new Set();
+const selectedAreas = new Set();   // at most one: a research area, or one of its subtopics
 let authorIndex = new Map();
 let detailsError = null;
 let searchTimer;
 let restoringUrl = false;
 let saved = loadSaved();
 let panelView = "home";
+let returnView = "home";       // list the open paper was reached from
+let deadLink = false;          // the page was opened with a link to an unknown paper
+const LIST_STEP = 200;
+const MAX_AUTHORS = 12;
 
 // ---------- storage (every access wrapped: private windows can throw) ----------
 function loadSaved() {
@@ -197,14 +251,22 @@ function toggleTheme() {
 }
 
 // ---------- colors ----------
-// Golden-angle hue rotation: distinct colors for an arbitrary category count.
+// Golden-angle hue rotation gives distinct colors for any topic count; lightness and saturation change
+// too, because fifty hues alone lie close together. Plotly's WebGL parser cuts hsl() hues at 255, which
+// turns pinks into purple, so the color is converted to hex here.
 function hue(i) {
-  const light = currentTheme() === "light";
-  return "hsl(" + ((i * 137.508) % 360).toFixed(1) + "," + (light ? "65%,42%" : "65%,60%") + ")";
+  const [s, l] = (currentTheme() === "light" ? [[.70, .42], [.55, .55], [.85, .32]] : [[.70, .60], [.55, .74], [.85, .50]])[i % 3];
+  const h = (i * 137.508) % 360, a = s * Math.min(l, 1 - l);
+  return "#" + [0, 8, 4].map(n => {
+    const k = (n + h / 30) % 12;
+    return Math.round(255 * (l - a * Math.max(-1, Math.min(k - 3, 9 - k, 1)))).toString(16).padStart(2, "0");
+  }).join("");
 }
 function prettyArea(a) {
-  return a ? a.replace(/_/g, " ").replace(/^./, c => c.toUpperCase()) : "(none)";
+  return a ? capitalize(a.replace(/_/g, " ").replace(/ > /g, " › ")) : "(none)";
 }
+function capitalize(s) { return s.replace(/^./, c => c.toUpperCase()); }
+function count(n, noun) { return n.toLocaleString("en-US") + " " + noun + (n === 1 ? "" : "s"); }
 
 function computeStyle() {
   colors = D.c.map(c => c === -1 ? cssVar("--noise") : hue(c));
@@ -220,10 +282,34 @@ function recolor() {
 function matchesCategories(i) {
   return (!selectedSites.size || selectedSites.has(D.sites[D.site[i]])) &&
     (!selectedDecisions.size || selectedDecisions.has(D.decisions[D.dec[i]])) &&
-    (!selectedTracks.size || selectedTracks.has(D.tracks[D.track[i]]));
+    (!selectedTracks.size || selectedTracks.has(D.tracks[D.track[i]])) &&
+    (!selectedAreas.size || [...selectedAreas].some(a => inArea(D.areas[D.area[i]], a)));
+}
+function inArea(area, selected) { return area === selected || area.startsWith(selected + " > "); }
+function filterCount() { return selectedSites.size + selectedDecisions.size + selectedTracks.size + selectedAreas.size; }
+function clearFilters() {
+  [selectedSites, selectedDecisions, selectedTracks, selectedAreas].forEach(s => s.clear());
+}
+function knownAreas() {
+  return [...new Set((D.areas || []).filter(Boolean).flatMap(a => [a.split(" > ")[0], a]))].sort();
+}
+function renderAreaFilter() {
+  const areas = knownAreas(), box = $("area-filters");
+  box.hidden = areas.length < 2;
+  if (box.hidden) return;
+  const select = el("select", { id: "area-filter", className: selectedAreas.size ? "active" : "" },
+    el("option", { value: "", textContent: "All" }),
+    ...areas.map(a => el("option", { value: a, textContent: a.includes(" > ") ? " " + prettyArea(a.split(" > ")[1]) : prettyArea(a) })));
+  select.value = [...selectedAreas][0] || "";
+  select.addEventListener("change", () => {
+    selectedAreas.clear();
+    if (select.value) selectedAreas.add(select.value);
+    filtersChanged();
+  });
+  box.replaceChildren(el("label", { htmlFor: "area-filter", textContent: "Area" }), select);
 }
 function renderFilters() {
-  const row = (id, label, values, selection, emptyLabel = "None") => {
+  const row = (id, label, values, selection, format = v => v) => {
     const button = (text, value) => {
       const b = el("button", { type: "button", textContent: text });
       b.setAttribute("aria-pressed", String(value === null ? !selection.size : selection.has(value)));
@@ -236,21 +322,25 @@ function renderFilters() {
       return b;
     };
     $(id).replaceChildren(el("span", {}, label), button("All", null),
-      ...values.map(value => button(value || emptyLabel, value)));
+      ...values.map(value => button(value ? format(value) : "Unknown", value)));
   };
-  row("location-filters", "Location", D.sites, selectedSites);
-  row("presentation-filters", "Presentation", D.decisions, selectedDecisions);
-  row("track-filters", "Track", D.tracks.filter(Boolean).concat(D.tracks.includes("") ? [""] : []), selectedTracks, "Unknown");
+  const emptyLast = values => values.filter(Boolean).concat(values.includes("") ? [""] : []);
+  row("location-filters", "Location", emptyLast(D.sites), selectedSites);
+  row("presentation-filters", "Presentation", D.decisions, selectedDecisions, capitalize);
+  row("track-filters", "Track", emptyLast(D.tracks), selectedTracks);
+  renderAreaFilter();
   $("location-filters").hidden = D.sites.length < 2;
   $("presentation-filters").hidden = D.decisions.length < 2;
   $("track-filters").hidden = D.tracks.length < 2;
-  $("filters").hidden = D.sites.length < 2 && D.decisions.length < 2 && D.tracks.length < 2;
-  $("clear-filters").disabled = !selectedSites.size && !selectedDecisions.size && !selectedTracks.size;
+  $("filters").hidden = D.sites.length < 2 && D.decisions.length < 2 && D.tracks.length < 2 && knownAreas().length < 2;
+  $("btn-filters").hidden = $("filters").hidden;
+  $("clear-filters").disabled = !filterCount();
+  $("btn-filters").textContent = "Filters" + (filterCount() ? " (" + filterCount() + ")" : "");
 }
 function filtersChanged() {
   renderFilters();
   refreshHighlight();
-  if (panelView === "authors") showAuthorResults();
+  refreshPanel();
   syncUrl();
 }
 
@@ -264,22 +354,36 @@ function baseLayout() {
     // scaleanchor keeps the map's true aspect ratio: distance means the same on both axes.
     yaxis: { showgrid: false, zeroline: false, showticklabels: false, scaleanchor: "x" },
     showlegend: false, dragmode: "pan", hovermode: "closest", annotations: [],
+    modebar: { bgcolor: "rgba(0,0,0,0)", color: cssVar("--faint"), activecolor: text },
+    hoverlabel: { bgcolor: cssVar("--bg2"), bordercolor: cssVar("--border"), font: { color: text, size: 13 }, align: "left" },
   };
 }
 function relayoutTheme() {
-  const bg = cssVar("--bg");
-  Plotly.relayout(plotEl, { paper_bgcolor: bg, plot_bgcolor: bg, "font.color": cssVar("--text") });
+  const { paper_bgcolor, plot_bgcolor, font, modebar, hoverlabel } = baseLayout();
+  Plotly.relayout(plotEl, { paper_bgcolor, plot_bgcolor, font, modebar, hoverlabel });
   Plotly.restyle(plotEl, { "marker.line.color": cssVar("--text") }, [1]);
+}
+
+// Tooltip text: escaped, because Plotly reads tags in it, and wrapped, because it does not wrap.
+function hoverText(i) {
+  const lines = [""];
+  D.title[i].split(" ").forEach(word => {
+    if (lines[lines.length - 1].length + word.length > 56) lines.push("");
+    lines[lines.length - 1] += (lines[lines.length - 1] ? " " : "") + word;
+  });
+  const safe = s => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  const topic = D.c[i] !== -1 && D.clusters[D.c[i]] ? D.clusters[D.c[i]].name : "";
+  return "<b>" + lines.map(safe).join("<br>") + "</b>" + (topic ? "<br>" + safe(topic) : "");
 }
 
 function initPlot() {
   const mainTrace = {
     type: "scattergl", mode: "markers",
-    x: D.x, y: D.y, text: D.title,
+    x: D.x, y: D.y, text: D.title.map((_, i) => hoverText(i)),
     marker: { size: sizes, color: colors, opacity: 1 },
     selected: { marker: { opacity: 1 } },
     unselected: { marker: { opacity: 0.07 } },
-    hovertemplate: "<b>%{text}</b><extra></extra>",
+    hovertemplate: "%{text}<extra></extra>",
   };
   // Second trace: a ring around the selected paper. A circle with a clear fill, not "circle-open": Plotly
   // reads that symbol back from a canvas, and a browser that blocks this shows a solid square.
@@ -289,13 +393,21 @@ function initPlot() {
   };
   return Plotly.newPlot(plotEl, [mainTrace, ring], baseLayout(), {
     responsive: true, displaylogo: false, scrollZoom: true,
-    modeBarButtonsToRemove: ["select2d", "lasso2d", "toggleSpikelines"],
+    modeBarButtons: [["zoomIn2d", "zoomOut2d", "resetScale2d", "toImage"]],
   }).then(() => {
     plotEl.on("plotly_click", e => { const p = e.points.find(p => p.curveNumber === 0); if (p) selectPaper(p.pointIndex); });
     plotEl.on("plotly_relayout", e => {
       // Ignore the event our own annotation update triggers.
       if (Object.keys(e).some(k => k.startsWith("xaxis") || k.startsWith("yaxis"))) scheduleLabels();
     });
+    // Plotly follows the window size only; the map also changes size when the filters open.
+    if (typeof ResizeObserver !== "undefined") {
+      let resizeTimer;
+      new ResizeObserver(() => {
+        clearTimeout(resizeTimer);
+        resizeTimer = setTimeout(() => { Plotly.Plots.resize(plotEl); scheduleLabels(); }, 80);
+      }).observe(plotEl);
+    }
     updateLabels();
   });
 }
@@ -307,16 +419,30 @@ function updateLabels() {
   const fl = plotEl._fullLayout;
   if (!fl) return;
   const [x0, x1] = fl.xaxis.range, [y0, y1] = fl.yaxis.range;
-  const color = cssVar("--text"), bg = cssVar("--bg");
-  const anns = Object.entries(D.clusters)
+  const color = cssVar("--text");
+  const width = fl.xaxis._length || fl.width || 800, height = fl.yaxis._length || fl.height || 600;
+  const placed = [];
+  const anns = [];
+  const limit = Math.max(10, Math.min(MAX_LABELS, Math.round(width / 24)));
+  Object.entries(D.clusters)
     .filter(([id, c]) => id !== "-1" && c.cx >= x0 && c.cx <= x1 && c.cy >= y0 && c.cy <= y1)
     .sort((a, b) => b[1].n - a[1].n)
-    .slice(0, Math.max(8, Math.min(MAX_LABELS, Math.round(fl.width / 28))))
-    .map(([id, c]) => ({
-      x: c.cx, y: c.cy, xref: "x", yref: "y", showarrow: false,
-      text: c.name.split(" · ").slice(0, 2).join(" · "),
-      font: { size: 11, color }, bgcolor: bg, opacity: 0.8, borderpad: 2,
-    }));
+    .forEach(([, c]) => {
+      if (anns.length >= limit) return;
+      const text = c.name.split(" · ").slice(0, 2).join(" · ");
+      const half = text.length * 3.4 + 5;
+      // Keep the whole name inside the map, then try the centre, above and below.
+      const px = Math.max(half, Math.min(width - half, (c.cx - x0) / (x1 - x0) * width));
+      const py = (y1 - c.cy) / (y1 - y0) * height;
+      const dy = [0, -15, 15].find(d => py + d > 9 && py + d < height - 9 && placed.every(p =>
+        Math.abs(p.x - px) > p.half + half || Math.abs(p.y - py - d) > 15));
+      if (dy === undefined) return;
+      placed.push({ x: px, y: py + dy, half });
+      anns.push({
+        x: x0 + px / width * (x1 - x0), y: c.cy, yshift: -dy, xref: "x", yref: "y", showarrow: false,
+        text, font: { size: 11, color }, borderpad: 0,
+      });
+    });
   Plotly.relayout(plotEl, { annotations: anns });
 }
 
@@ -329,10 +455,12 @@ function zoomTo(xs, ys) {
     "xaxis.range": [x0 - dx, x1 + dx], "yaxis.range": [y0 - dy, y1 + dy],
   });
 }
-// Re-center on a point without changing the zoom level.
+// Bring a point into view without changing the zoom level; a visible point leaves the map still.
 function panTo(i) {
   const fl = plotEl._fullLayout;
   const [x0, x1] = fl.xaxis.range, [y0, y1] = fl.yaxis.range;
+  const mx = (x1 - x0) * 0.04, my = (y1 - y0) * 0.04;
+  if (D.x[i] > x0 + mx && D.x[i] < x1 - mx && D.y[i] > y0 + my && D.y[i] < y1 - my) return;
   const hw = (x1 - x0) / 2, hh = (y1 - y0) / 2;
   Plotly.relayout(plotEl, {
     "xaxis.range": [D.x[i] - hw, D.x[i] + hw], "yaxis.range": [D.y[i] - hh, D.y[i] + hh],
@@ -341,15 +469,21 @@ function panTo(i) {
 
 // ---------- highlighting: search matches, browsed cluster ----------
 let matchSet = null;   // Set of paper indices matching the query, or null
-function refreshHighlight() {
+// Papers left by the search, the open topic and the filters together; null when nothing narrows them.
+function visiblePapers() {
   let idx = null;
   if (matchSet && activeCluster !== null) idx = [...matchSet].filter(i => D.c[i] === activeCluster);
   else if (matchSet) idx = [...matchSet];
   else if (activeCluster !== null) idx = clusterMembers(activeCluster);
-  if (selectedSites.size || selectedDecisions.size || selectedTracks.size) {
+  if (filterCount()) {
     idx = (idx === null ? D.x.map((_, i) => i) : idx).filter(matchesCategories);
   }
-  $("filter-count").textContent = idx === null ? "All papers visible" : idx.length + " of " + D.x.length + " papers highlighted";
+  return idx;
+}
+function refreshHighlight() {
+  const idx = visiblePapers();
+  $("filter-count").textContent = idx === null ? count(D.x.length, "paper")
+    : idx.length.toLocaleString("en-US") + " of " + count(D.x.length, "paper");
   const highlighted = new Set(idx || []);
   const enlarge = matchSet !== null || activeCluster !== null;
   Plotly.restyle(plotEl, {
@@ -363,6 +497,25 @@ function clusterMembers(cid) {
   const out = [];
   for (let i = 0; i < D.c.length; i++) if (D.c[i] === cid) out.push(i);
   return out;
+}
+
+// Accents and case do not matter in a search: "schafer" finds "Schäfer".
+function fold(s) { return s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase(); }
+// Every word must appear, at the start of a word; "quoted words" must appear together.
+function searchTerms(q) {
+  return [...fold(q).matchAll(/"([^"]+)"|[^\s"]+/g)].map(m => (m[1] || m[0]).trim()).filter(Boolean);
+}
+function hasTerm(text, term) {
+  for (let at = text.indexOf(term); at !== -1; at = text.indexOf(term, at + 1)) {
+    if (at === 0 || !/[\p{L}\p{N}]/u.test(text[at - 1]) || !/[\p{L}\p{N}]/u.test(term[0])) return true;
+  }
+  return false;
+}
+// Title matches first, then orals and spotlights before posters, then by title.
+function rankResults(idx) {
+  const terms = searchTerms(query);
+  const inTitle = new Map(idx.map(i => { const t = fold(D.title[i]); return [i, terms.filter(w => hasTerm(t, w)).length]; }));
+  return [...idx].sort((a, b) => inTitle.get(b) - inTitle.get(a) || D.dec[a] - D.dec[b] || D.title[a].localeCompare(D.title[b]));
 }
 
 function applySearch(q) {
@@ -384,24 +537,33 @@ function applySearch(q) {
     syncUrl();
     return;
   }
-  const lq = query.toLowerCase();
-  if (!lq) {
+  const terms = searchTerms(query);
+  if (!terms.length) {
     matchSet = null; hits.textContent = "";
   } else {
     matchSet = new Set();
-    haystack.forEach((h, i) => { if (h.includes(lq)) matchSet.add(i); });
-    hits.textContent = matchSet.size + " match" + (matchSet.size === 1 ? "" : "es") + (X ? "" : " (titles only)");
+    haystack.forEach((h, i) => { if (terms.every(w => hasTerm(h, w))) matchSet.add(i); });
+    hits.textContent = matchSet.size.toLocaleString("en-US") + " match" + (matchSet.size === 1 ? "" : "es") + (X ? "" : " (titles only)");
   }
   refreshHighlight();
+  if (panelView === "home" && matchSet) panelView = "results";
+  refreshPanel();
   syncUrl();
+}
+// Draw the open list again after the search or the filters changed; an open paper stays.
+function refreshPanel() {
+  if (panelView === "authors") showAuthorResults();
+  else if (panelView === "cluster") renderCluster();
+  else if (panelView === "results") matchSet || filterCount() ? showResults() : showHome();
+  else if (panelView === "home") showHome();
 }
 function setQuery(q) {
   clearTimeout(searchTimer);
   if (searchScope === "authors") {
     exitAuthorMode();
-    clearPaperRing();
-    showHome();
   }
+  clearPaperRing();
+  if (activeCluster === null) panelView = "home";
   search.value = q;
   applySearch(q);
 }
@@ -413,16 +575,88 @@ function el(tag, props, ...kids) {
   e.append(...kids.filter(k => k !== null && k !== undefined));
   return e;
 }
-function setPanel(...nodes) { panel.replaceChildren(...nodes); panel.scrollTop = 0; }
-
-function paperRow(i, extra) {
-  const li = el("li", { tabIndex: 0 },
-    el("span", {}, D.title[i], extra ? el("span", { className: "sub" }, extra) : null));
-  const go = () => { selectPaper(i); panTo(i); };
-  li.addEventListener("click", go);
-  li.addEventListener("keydown", e => { if (e.key === "Enter") go(); });
-  return li;
+function setPanel(...nodes) {
+  // Replacing the focused button would send keyboard users back to the top of the page.
+  const hadFocus = panel.contains && document.activeElement !== panel && panel.contains(document.activeElement);
+  panel.replaceChildren(...nodes);
+  panel.scrollTop = 0;
+  if (hadFocus) panel.focus({ preventScroll: true });
 }
+function listItem(go, ...kids) {
+  const b = el("button", { type: "button", className: "item" }, ...kids);
+  b.addEventListener("click", go);
+  return el("li", {}, b);
+}
+function backButton(label, go) {
+  const back = el("button", { type: "button", className: "link", textContent: label });
+  back.addEventListener("click", go);
+  return el("div", { className: "row" }, back);
+}
+function paperRow(i, extra) {
+  return listItem(() => { selectPaper(i); panTo(i); },
+    el("span", {}, D.title[i], extra ? el("span", { className: "sub" }, extra) : null));
+}
+// Who, how and where, under a title in a result list.
+function paperSummary(i) {
+  const authors = X ? paperAuthors(i) : [];
+  return [
+    authors.length ? authors[0].name + (authors.length > 1 ? " et al." : "") : "",
+    D.decisions.length > 1 && D.decisions[D.dec[i]] !== "poster" ? capitalize(D.decisions[D.dec[i]]) : "",
+    D.sites.length > 1 ? D.sites[D.site[i]] : "",
+  ].filter(Boolean).join(" · ");
+}
+function paperList(idx) {
+  const list = el("ul", { className: "list" });
+  const more = el("button", { type: "button" });
+  let shown = 0;
+  const extend = () => {
+    idx.slice(shown, shown + LIST_STEP).forEach(i => list.append(paperRow(i, paperSummary(i))));
+    shown = Math.min(shown + LIST_STEP, idx.length);
+    more.hidden = shown >= idx.length;
+    more.textContent = "Show more (" + (idx.length - shown).toLocaleString("en-US") + " left)";
+  };
+  more.addEventListener("click", extend);
+  extend();
+  return [list, more];
+}
+function fitButton(idx) {
+  const fit = el("button", { type: "button", textContent: "Fit on map", disabled: !idx.length });
+  fit.addEventListener("click", () => zoomTo(idx.map(i => D.x[i]), idx.map(i => D.y[i])));
+  return el("div", { className: "actions" }, fit);
+}
+function showResults() {
+  panelView = "results";
+  const idx = rankResults(visiblePapers() || []);
+  const heading = query ? "Results for “" + query + "”" : "Filtered papers";
+  const nodes = [backButton("← All topics", clearSelection), el("h2", {}, heading)];
+  if (idx.length) {
+    nodes.push(el("p", { className: "hint" }, count(idx.length, "paper") + (filterCount() && query ? " with the current filters" : "")),
+      fitButton(idx), ...paperList(idx));
+  } else {
+    nodes.push(el("p", { className: "hint" }, "No paper matches" + (query ? " every word of this search" : "")
+      + (filterCount() ? " with the current filters." : ". Try fewer or shorter words.")));
+    if (filterCount()) {
+      const reset = el("button", { type: "button", textContent: "Remove filters" });
+      reset.addEventListener("click", () => { clearFilters(); filtersChanged(); });
+      nodes.push(reset);
+    }
+  }
+  setPanel(...nodes);
+}
+// Text whose formulas sit between \( and \); typeset when KaTeX loaded, left as source otherwise.
+function withFormulas(text) {
+  return text.split(/\\\((.+?)\\\)/).map((part, k) => {
+    if (k % 2 === 0) return part;
+    const span = el("span", { textContent: part });
+    if (typeof katex !== "undefined") katex.render(part, span, { throwOnError: false });
+    return span;
+  });
+}
+const LINK_NAMES = [
+  [/^https?:\/\/(www\.)?(github|gitlab)\.com\//, "Code"], [/^https?:\/\/huggingface\.co\//, "Hugging Face"],
+  [/^https?:\/\/(www\.)?arxiv\.org\//, "arXiv"], [/^https?:\/\/(www\.)?jmlr\.org\//, "JMLR"],
+];
+function linkName(url) { return (LINK_NAMES.find(([re]) => re.test(url)) || [null, "Project page"])[1]; }
 
 function normalizeAuthor(name) {
   return name.normalize("NFC").trim().replace(/\s+/g, " ").toLowerCase();
@@ -581,54 +815,75 @@ function showAuthorResults() {
 
 function showHome() {
   panelView = "home";
+  const filtered = filterCount() > 0;
+  const counts = new Map();
+  D.c.forEach((c, i) => { if (!filtered || matchesCategories(i)) counts.set(c, (counts.get(c) || 0) + 1); });
+  const total = [...counts.values()].reduce((a, b) => a + b, 0);
   const intro = el("p", { className: "hint" },
-    "A 2D semantic map of all " + D.x.length + " " + D.meta.name + " papers. Nearby points are papers with similar content. " +
+    "A map of all " + D.x.length.toLocaleString("en-US") + " " + D.meta.name + " papers. Papers with similar abstracts are close together. " +
     "Click a point for details, scroll to zoom, drag to pan. Press / to search.");
+  const nodes = [deadLink ? el("p", { className: "notice" }, "The paper in this link is not in this collection.") : null, intro].filter(Boolean);
+  if (filtered) {
+    const open = el("button", { type: "button", textContent: "List " + count(total, "filtered paper"), disabled: !total });
+    open.addEventListener("click", showResults);
+    nodes.push(open);
+  }
+  const ids = [...counts.keys()].filter(id => id !== -1).sort((a, b) => counts.get(b) - counts.get(a));
   const list = el("ul", { className: "list" });
-  const ids = Object.keys(D.clusters).filter(id => id !== "-1").sort((a, b) => D.clusters[b].n - D.clusters[a].n);
-  const noiseColor = cssVar("--noise");
-  ids.forEach(id => {
-    const c = D.clusters[id];
-    const li = el("li", { tabIndex: 0 }, el("i", { className: "dot", style: "background:" + hue(+id) }), c.name, el("span", { className: "n" }, c.n));
-    const go = () => selectCluster(+id);
-    li.addEventListener("click", go);
-    li.addEventListener("keydown", e => { if (e.key === "Enter") go(); });
-    list.append(li);
-  });
-  setPanel(intro, el("h3", {}, ids.length + " topics, largest first"), list);
-  if (D.clusters["-1"]) list.append(el("li", { style: "cursor:default" }, el("i", { className: "dot", style: "background:" + noiseColor }), "unclustered", el("span", { className: "n" }, D.clusters["-1"].n)));
+  if (counts.has(-1)) ids.push(-1);
+  ids.forEach(id => list.append(listItem(() => selectCluster(id),
+    el("i", { className: "dot", style: "background:" + (id === -1 ? cssVar("--noise") : hue(id)) }),
+    el("span", {}, id === -1 ? "Between topics" : D.clusters[id].name),
+    el("span", { className: "n" }, counts.get(id).toLocaleString("en-US")))));
+  const topics = ids.filter(id => id !== -1).length;
+  const credits = el("p", { className: "hint credits" }, "Paper metadata from ",
+    el("a", { href: "@@SOURCE_URL@@", target: "_blank", rel: "noopener", textContent: "@@SOURCE_NAME@@" }), ". Code on ",
+    el("a", { href: "@@REPO_URL@@", target: "_blank", rel: "noopener", textContent: "GitHub" }), ".");
+  setPanel(...nodes, el("h3", {}, count(topics, "topic") + (filtered ? " with filtered papers" : "") + ", largest first"), list, credits);
 }
 
 function selectCluster(cid) {
-  if (searchScope === "authors") { exitAuthorMode(); clearPaperRing(); }
-  panelView = "cluster";
+  if (searchScope === "authors") exitAuthorMode();
+  clearPaperRing();
   activeCluster = cid;
   refreshHighlight();
-  const members = clusterMembers(cid);
-  zoomTo(members.map(i => D.x[i]), members.map(i => D.y[i]));
-  const list = el("ul", { className: "list" });
-  members.slice(0, 300).forEach(i => list.append(paperRow(i)));
-  const back = el("button", { className: "link", textContent: "← All topics" });
-  back.addEventListener("click", clearSelection);
-  setPanel(
-    el("div", { className: "row" }, back),
-    el("h2", {}, D.clusters[cid].name),
-    el("p", { className: "hint" }, members.length + " papers" + (members.length > 300 ? " (first 300 listed)" : "")),
-    list);
+  if (cid !== -1) {
+    const members = clusterMembers(cid);
+    zoomTo(members.map(i => D.x[i]), members.map(i => D.y[i]));
+  } else resetZoom();
+  renderCluster();
   syncUrl();
+}
+function renderCluster() {
+  panelView = "cluster";
+  const total = clusterMembers(activeCluster).length;
+  const idx = rankResults(visiblePapers() || []);
+  const narrowed = [query ? "“" + query + "”" : "", filterCount() ? "the filters" : ""].filter(Boolean).join(" and ");
+  setPanel(
+    backButton("← All topics", clearSelection),
+    el("h2", {}, activeCluster === -1 ? "Between topics" : D.clusters[activeCluster].name),
+    el("p", { className: "hint" }, narrowed ? idx.length.toLocaleString("en-US") + " of " + count(total, "paper") + " match " + narrowed
+      : count(total, "paper") + (activeCluster === -1 ? " whose subject falls between the named topics" : "")),
+    D.clusters[activeCluster].terms ? el("p", { className: "hint" }, "Frequent terms: " + D.clusters[activeCluster].terms) : "",
+    ...paperList(idx));
+}
+function resetZoom() {
+  Plotly.relayout(plotEl, { "xaxis.autorange": true, "yaxis.autorange": true });
 }
 
 function clearSelection() {
-  if (searchScope === "authors") exitAuthorMode();
-  activeCluster = null; selectedPaper = -1;
-  Plotly.restyle(plotEl, { x: [[]], y: [[]] }, [1]);
+  exitAuthorMode();
+  activeCluster = null;
+  clearPaperRing();
   refreshHighlight();
-  Plotly.relayout(plotEl, { "xaxis.autorange": true, "yaxis.autorange": true });
+  resetZoom();
   showHome();
   syncUrl();
 }
 
 function selectPaper(i) {
+  deadLink = false;
+  if (panelView !== "paper") returnView = panelView;
   selectedPaper = i;
   panelView = "paper";
   Plotly.restyle(plotEl, { x: [[D.x[i]]], y: [[D.y[i]]] }, [1]);
@@ -640,44 +895,59 @@ function renderPaper() {
   const i = selectedPaper;
   const isSaved = saved.includes(D.id[i]);
   const badges = el("div", { className: "badges" },
-    D.decisions.length > 1 ? el("span", { className: "badge" }, D.decisions[D.dec[i]]) : null,
+    D.decisions.length > 1 ? el("span", { className: "badge" }, capitalize(D.decisions[D.dec[i]])) : null,
     D.tracks.length > 1 ? el("span", { className: "badge" }, D.tracks[D.track[i]] || "Unknown") : null,
     D.sites[D.site[i]] ? el("span", { className: "badge" }, D.sites[D.site[i]]) : null,
     D.areas[D.area[i]] ? el("span", { className: "badge" }, prettyArea(D.areas[D.area[i]])) : null);
 
   const actions = el("div", { className: "actions" });
   if (X) {
-    if (X.pdf[i]) actions.append(el("a", { className: "primary", href: X.pdf[i], target: "_blank", rel: "noopener", textContent: "PDF" }));
-    actions.append(el("a", { href: X.forum[i], target: "_blank", rel: "noopener", textContent: /openreview\.net/.test(X.forum[i]) ? "OpenReview" : "Paper page" }));
+    const link = (url, name, className = "") => {
+      if (url) actions.append(el("a", { className, href: url, target: "_blank", rel: "noopener", textContent: name }));
+    };
+    const review = /openreview\.net/.test(X.forum[i]);
+    link(X.pdf[i], "PDF", "primary");
+    link(X.forum[i], review ? "OpenReview" : "Paper page");
+    if (X.code?.[i]) link(X.code[i], linkName(X.code[i]));
+    link(X.slides?.[i], "Slides");
+    link(X.poster?.[i], "Poster");
+    if (review) link(X.page?.[i], "Conference page");
   }
   const star = el("button", { textContent: isSaved ? "★ Saved" : "☆ Save" });
   star.addEventListener("click", () => toggleSaved(i));
   const share = el("button", { textContent: "Copy link" });
   share.addEventListener("click", () => {
     const done = () => { share.textContent = "Copied"; setTimeout(() => share.textContent = "Copy link", 1500); };
-    navigator.clipboard ? navigator.clipboard.writeText(location.href).then(done, () => {}) : null;
+    copyText(location.href).then(done, () => { share.textContent = "Copy failed"; });
   });
   actions.append(star, share);
 
   const nodes = [
-    el("h2", {}, D.title[i]), badges,
+    el("h2", {}, ...withFormulas(X?.title_tex?.[i] || D.title[i])), badges,
   ];
   if (X) {
     const authors = el("div", { className: "authors" });
-    paperAuthors(i).forEach(author => {
+    const addAuthors = names => names.forEach(author => {
       const key = authorKey(author);
       const b = el("button", { type: "button", textContent: author.name, title: authorLabel(key), ariaLabel: "Show papers by " + (author.id ? authorLabel(key) : author.name) });
       b.addEventListener("click", () => selectAuthor(key));
       authors.append(b);
     });
+    const names = paperAuthors(i), first = names.length > MAX_AUTHORS + 2 ? MAX_AUTHORS : names.length;
+    addAuthors(names.slice(0, first));
+    if (first < names.length) {
+      const all = el("button", { type: "button", textContent: "+ " + (names.length - first) + " more" });
+      all.addEventListener("click", () => { all.remove(); addAuthors(names.slice(first)); });
+      authors.append(all);
+    }
     nodes.push(authors, actions);
     if (paperAuthors(i).some(author => !author.id)) nodes.push(el("p", { className: "hint" }, "Authors without a verified identifier are grouped by name; identity not verified."));
-    if (X.tldr[i]) nodes.push(el("p", { className: "tldr" }, X.tldr[i]));
-    nodes.push(el("p", { className: "abstract" }, X.abstract[i]));
+    if (X.tldr[i]) nodes.push(el("p", { className: "tldr" }, ...withFormulas(X.tldr[i])));
+    nodes.push(el("p", { className: "abstract" }, ...withFormulas(X.abstract[i])));
     if (X.kw[i].length) {
       const chips = el("div", { className: "chips" });
       X.kw[i].forEach(k => {
-        const b = el("button", { textContent: k });
+        const b = el("button", { type: "button", textContent: k });
         b.addEventListener("click", () => setQuery(k));
         chips.append(b);
       });
@@ -688,12 +958,23 @@ function renderPaper() {
   }
   const sim = el("ul", { className: "list" });
   D.nn[i].forEach(j => sim.append(paperRow(j, D.clusters[D.c[j]] ? D.clusters[D.c[j]].name : "")));
-  const back = el("button", { className: "link", textContent: activeCluster !== null ? "← Back to topic" : "← All topics" });
-  if (searchScope === "authors") {
-    back.textContent = "← Back to author results";
-    back.addEventListener("click", returnToAuthorResults);
-  } else back.addEventListener("click", () => activeCluster !== null ? selectCluster(activeCluster) : clearSelection());
-  setPanel(el("div", { className: "row" }, back), ...nodes, el("h3", {}, "Similar papers"), sim);
+  const back = searchScope === "authors" ? backButton("← Back to author results", returnToAuthorResults)
+    : returnView === "saved" ? backButton("← Back to saved papers", () => { clearPaperRing(); showSaved(); syncUrl(); })
+    : activeCluster !== null ? backButton("← Back to topic", () => selectCluster(activeCluster))
+    : matchSet || (filterCount() && returnView === "results") ? backButton("← Back to results", () => { clearPaperRing(); showResults(); syncUrl(); })
+    : backButton("← All topics", clearSelection);
+  setPanel(back, ...nodes, el("h3", {}, "Similar papers"), sim);
+}
+
+// navigator.clipboard is missing on plain http, where the older command still works.
+function copyText(text) {
+  if (navigator.clipboard) return navigator.clipboard.writeText(text);
+  const area = el("textarea", { value: text, style: "position:fixed;opacity:0" });
+  document.body.append(area);
+  area.select();
+  const ok = document.execCommand("copy");
+  area.remove();
+  return ok ? Promise.resolve() : Promise.reject(new Error("copy refused"));
 }
 
 function toggleSaved(i) {
@@ -710,7 +991,7 @@ function showSaved() {
   const idx = saved.map(id => byId.get(id)).filter(i => i !== undefined);
   const list = el("ul", { className: "list" });
   idx.forEach(i => {
-    const li = paperRow(i);
+    const li = paperRow(i, paperSummary(i));
     const rm = el("button", { className: "link", textContent: "remove", title: "Remove from saved" });
     rm.addEventListener("click", e => { e.stopPropagation(); toggleSaved(i); });
     li.append(rm);
@@ -721,22 +1002,24 @@ function showSaved() {
     const csv = el("button", { textContent: "Download CSV", disabled: !X });
     csv.addEventListener("click", () => downloadCsv(idx));
     const md = el("button", { textContent: "Copy as Markdown", disabled: !X });
-    md.addEventListener("click", () => navigator.clipboard && navigator.clipboard.writeText(
-      idx.map(i => "- [" + D.title[i] + "](" + X.forum[i] + ")").join("\n")));
+    md.addEventListener("click", () => copyText(
+      idx.map(i => "- [" + D.title[i].replace(/([\[\]])/g, "\\$1") + "](" + X.forum[i] + ")").join("\n")).then(
+      () => { md.textContent = "Copied"; setTimeout(() => md.textContent = "Copy as Markdown", 1500); },
+      () => { md.textContent = "Copy failed"; }));
     actions.append(csv, md);
   }
-  const back = el("button", { className: "link", textContent: "← All topics" });
-  back.addEventListener("click", clearSelection);
-  setPanel(el("div", { className: "row" }, back), el("h2", {}, "Saved papers (" + idx.length + ")"),
+  setPanel(backButton("← All topics", clearSelection), el("h2", {}, "Saved papers (" + idx.length + ")"),
     idx.length ? actions : el("p", { className: "hint" }, "Nothing saved yet. Open a paper and press Save. Saved papers stay in this browser only."),
     list);
 }
 
 function downloadCsv(idx) {
   const q = s => '"' + String(s).replace(/"/g, '""') + '"';
-  const rows = [["title", "authors", "pdf", "link"].join(",")]
-    .concat(idx.map(i => [D.title[i], X.authors[i], X.pdf[i], X.forum[i]].map(q).join(",")));
-  const a = el("a", { href: URL.createObjectURL(new Blob([rows.join("\n")], { type: "text/csv" })), download: "@@CSV_NAME@@" });
+  const rows = [["title", "authors", "presentation", "track", "area", "location", "pdf", "link", "code"].join(",")]
+    .concat(idx.map(i => [D.title[i], X.authors[i], D.decisions[D.dec[i]], D.tracks[D.track[i]], D.areas[D.area[i]],
+      D.sites[D.site[i]], X.pdf[i], X.forum[i], X.code?.[i] || ""].map(q).join(",")));
+  // The byte order mark makes spreadsheets read the accents as UTF-8.
+  const a = el("a", { href: URL.createObjectURL(new Blob([String.fromCharCode(0xFEFF), rows.join("\n")], { type: "text/csv" })), download: "@@CSV_NAME@@" });
   a.click();
   URL.revokeObjectURL(a.href);
 }
@@ -754,11 +1037,14 @@ function syncUrl() {
   set("p", selectedPaper >= 0 ? D.id[selectedPaper] : "");
   set("c", activeCluster !== null && selectedPaper < 0 ? String(activeCluster) : "");
   u.searchParams.delete("color");
-  for (const [key, selection] of [["location", selectedSites], ["presentation", selectedDecisions], ["track", selectedTracks]]) {
+  for (const [key, selection] of [["location", selectedSites], ["presentation", selectedDecisions], ["track", selectedTracks], ["area", selectedAreas]]) {
     u.searchParams.delete(key);
     selection.forEach(value => u.searchParams.append(key, value));
   }
-  history.replaceState(null, "", u);
+  if (u.href === location.href) return;
+  // Opening a paper, a topic or an author is a step for the Back button; typing and filtering are not.
+  const place = url => ["p", "c", "author-id"].map(k => new URL(url).searchParams.getAll(k).join()).join("|");
+  history[place(u) !== place(location.href) ? "pushState" : "replaceState"](null, "", u);
 }
 
 // ---------- boot ----------
@@ -766,20 +1052,30 @@ function wire() {
   search.addEventListener("input", () => {
     clearTimeout(searchTimer);
     searchTimer = setTimeout(() => {
-      if (searchScope === "authors") { clearPaperRing(); panelView = "authors"; }
+      clearPaperRing();
+      panelView = searchScope === "authors" ? "authors" : activeCluster !== null ? "cluster" : "results";
       applySearch(search.value);
     }, 150);
   });
   $("search-scope").addEventListener("change", () => setSearchScope($("search-scope").value));
   $("clear-filters").addEventListener("click", () => {
-    selectedSites.clear(); selectedDecisions.clear(); selectedTracks.clear(); filtersChanged();
+    clearFilters(); filtersChanged();
+  });
+  $("btn-filters").addEventListener("click", () => {
+    const open = $("filters").classList.toggle("open");
+    $("btn-filters").setAttribute("aria-expanded", String(open));
+  });
+  window.addEventListener("popstate", () => {
+    const view = panelView;
+    restoreUrl(new URLSearchParams(location.search));
+    if (selectedPaper < 0 && activeCluster === null && view !== "results") resetZoom();
   });
   $("btn-topics").addEventListener("click", clearSelection);
-  $("btn-saved").addEventListener("click", showSaved);
+  $("btn-saved").addEventListener("click", () => { clearPaperRing(); showSaved(); syncUrl(); });
   $("btn-theme").addEventListener("click", toggleTheme);
   document.addEventListener("keydown", e => {
     const typing = /^(INPUT|SELECT|TEXTAREA)$/.test(document.activeElement.tagName);
-    if (e.key === "/" && !typing) { e.preventDefault(); search.focus(); search.select(); }
+    if (e.key === "/" && !typing && !e.ctrlKey && !e.metaKey && !e.altKey) { e.preventDefault(); search.focus(); search.select(); }
     else if (e.key === "Escape") {
       if (searchScope === "authors") {
         clearTimeout(searchTimer);
@@ -788,7 +1084,7 @@ function wire() {
         else if (selectedAuthors.length) { selectedAuthors = []; applySearch(""); }
         else clearSelection();
       } else if (document.activeElement === search && search.value) setQuery("");
-      else if (selectedPaper >= 0 || activeCluster !== null) clearSelection();
+      else if (selectedPaper >= 0 || activeCluster !== null || panelView !== "home") clearSelection();
       search.blur();
     }
   });
@@ -796,19 +1092,20 @@ function wire() {
 
 function buildHaystack() {
   haystack = D.title.map((t, i) => {
-    if (!X) return t.toLowerCase();
+    if (!X) return fold(t);
     const authors = paperAuthors(i).map(authorSearchText).join(" ");
-    return (t + " " + X.authors[i] + " " + authors + " "
-      + X.kw[i].join(" ") + " " + X.tldr[i] + " " + X.abstract[i]).toLowerCase();
+    return fold(t + " " + X.authors[i] + " " + authors + " "
+      + X.kw[i].join(" ") + " " + X.tldr[i] + " " + X.abstract[i]);
   });
 }
 
 function restoreUrl(params) {
   restoringUrl = true;
-  selectedSites.clear(); selectedDecisions.clear(); selectedTracks.clear();
+  clearFilters();
   params.getAll("location").filter(value => D.sites.includes(value)).forEach(value => selectedSites.add(value));
   params.getAll("presentation").filter(value => D.decisions.includes(value)).forEach(value => selectedDecisions.add(value));
   params.getAll("track").filter(value => D.tracks.includes(value)).forEach(value => selectedTracks.add(value));
+  params.getAll("area").filter(value => knownAreas().includes(value)).slice(0, 1).forEach(value => selectedAreas.add(value));
   renderFilters();
   exitAuthorMode();
   activeCluster = null;
@@ -824,6 +1121,8 @@ function restoreUrl(params) {
   const pi = p ? D.id.indexOf(canonicalPaperId(p)) : -1;
   if (pi >= 0) { selectPaper(pi); if (searchScope !== "authors") panTo(pi); }
   else if (searchScope !== "authors" && c !== null && D.clusters[c]) selectCluster(+c);
+  deadLink = Boolean(p) && pi < 0;
+  if (deadLink && panelView === "home") showHome();
   restoringUrl = false;
   syncUrl();
 }
@@ -855,7 +1154,12 @@ async function fetchJson(path) {
 
 initTheme();
 storeSaved();
-fetchJson("data.json").then(async data => {
+Promise.all([
+  fetchJson("data.json"),
+  // Deferred scripts, the map library among them, have run by then.
+  new Promise(done => document.readyState === "loading" ? document.addEventListener("DOMContentLoaded", done) : done()),
+]).then(async ([data]) => {
+  if (typeof Plotly === "undefined") throw new Error("the map library did not load from cdn.plot.ly. Check your connection or content blocker, then reload the page.");
   D = data;
   migrateSavedIds();
   const params = new URLSearchParams(location.search);

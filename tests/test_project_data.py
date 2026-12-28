@@ -49,6 +49,16 @@ def test_build_runs_on_this_repository_data(data):
     assert all(core["nn"])
 
 
+@needs_data
+def test_every_readable_topic_name_belongs_to_the_current_map(data):
+    _, layout = data
+    names = build_site.topic_names(getattr(config, "TOPIC_NAMES_PATH", ""))
+    labels = {name for cid, name in layout["clusters"].items() if cid != "-1"}
+    assert set(names) <= labels, "names written for an older map; update the topic names file"
+    assert not names or set(names) == labels, "topics without a readable name"
+    assert len(set(names.values())) == len(names), "two topics share a name"
+
+
 def test_rendered_page_script_parses(tmp_path):
     node = shutil.which("node")
     assert node, "Node is required to validate the page script"
@@ -75,13 +85,15 @@ class Element {
   select() {}
   querySelector() { return {remove(){}}; }
   setAttribute(name,value) { this[name]=String(value); }
+  get classList() { return {toggle: () => true}; }
 }
 const elements = new Map();
 const document = {getElementById(id) { if (!elements.has(id)) elements.set(id,new Element()); return elements.get(id); }, createElement(tag) {return new Element(tag);}, documentElement:new Element(), body:new Element(), listeners:{}, addEventListener(k,f){this.listeners[k]=f;}};
 document.activeElement=document.body;
 const localStorage={getItem(){return null;},setItem(){}};
 let location=new URL('http://localhost/');
-const history={replaceState(a,b,url){location=new URL(url);}};
+const history={replaceState(a,b,url){location=new URL(url);},pushState(a,b,url){location=new URL(url);}};
+const window={addEventListener(){}};
 const calls=[];
 const Plotly={restyle(...args){calls.push(['restyle',...args]);},relayout(...args){calls.push(['relayout',...args]);}};
 const getComputedStyle=()=>({getPropertyValue:()=> '#aaa'});
@@ -281,7 +293,7 @@ assert.equal(selectedAuthors.length,2);
 assert.deepEqual([...matchSet].sort(),[0,1,2]);
 assert.match(text(panel),/3 matching papers/);
 assert.match(text(panel),/unclustered: 1/);
-assert.equal(descendants(panel).filter(e=>e.tagName==='LI' && e.tabIndex===0).length,3);
+assert.equal(descendants(panel).filter(e=>e.className==='item').length,3);
 assert.deepEqual(calls.filter(c=>c[0]==='restyle' && 'selectedpoints' in c[2]).at(-1)[2].selectedpoints,[[0,2,1]]);
 selectAuthor('unknown'); assert.equal(matchSet.size,0); assert.equal(button('Fit matching papers').disabled,true);
 assert.match(text(panel),/No matching papers/);
@@ -368,7 +380,7 @@ buildAuthorIndex(); selectAuthor('Ada Lovelace'); addAuthor('Grace Hopper');
 assert.equal(matchSet.size,305);
 assert.match(text(panel),/unclustered: 305/);
 assert.match(text(panel),/First 300 matching papers listed/);
-assert.equal(descendants(panel).filter(e=>e.tagName==='LI' && e.tabIndex===0).length,300);
+assert.equal(descendants(panel).filter(e=>e.className==='item').length,300);
 ''')
 
 
