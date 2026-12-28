@@ -112,3 +112,31 @@ def test_duplicate_titles_are_rejected_before_publication():
     papers[1]["title"] = "t0!"
     with pytest.raises(AssertionError, match="duplicate paper titles"):
         build_site.build(papers, layout)
+
+
+def test_formulas_are_plain_in_lists_and_typeset_in_the_panel():
+    papers, layout = make()
+    papers[1]["title"] = r"SC$^3$: a \emph{hard} benchmark"
+    papers[1]["abstract"] = r"Cost is $O(n^2)$ for \textbf{all} inputs."
+    core, details = build_site.build(papers, layout)
+    assert core["title"][1] == "SC³: a hard benchmark"
+    assert details["title_tex"] == {1: r"SC\(^3\): a hard benchmark"}
+    assert details["abstract"][1] == r"Cost is \(O(n^2)\) for all inputs."
+
+
+def test_released_material_is_published_only_when_a_conference_has_it():
+    papers, layout = make()
+    papers[2]["code_link"] = "https://github.com/a/b"
+    _, details = build_site.build(papers, layout)
+    assert details["code"] == ["", "", "https://github.com/a/b", ""]
+    assert not {"slides", "poster", "page"} & details.keys()
+
+
+def test_topic_names_replace_only_the_label_they_were_written_for():
+    papers, layout = make()
+    core, _ = build_site.build(papers, layout, {"a · b": "Readable", "gone · label": "Stale"})
+    assert [core["clusters"][c]["name"] for c in ("0", "1")] == ["Readable", "c · d"]
+
+
+def test_pages_url_follows_the_repository():
+    assert build_site.pages_url("https://github.com/me/my-explorer") == "https://me.github.io/my-explorer/"

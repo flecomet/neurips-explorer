@@ -12,6 +12,7 @@ import numpy as np
 from sklearn.feature_extraction.text import ENGLISH_STOP_WORDS, TfidfVectorizer
 
 import config
+import tex
 
 N_NEIGHBORS = 6
 LABEL_TERMS = 3
@@ -110,7 +111,7 @@ def main():
     labels = HDBSCAN(min_cluster_size=args.min_cluster_size).fit_predict(xy)
 
     texts = [
-        " ".join([p["title"], p["abstract"], " ".join(p.get("keywords", []))])
+        tex.prose(" ".join([p["title"], p["abstract"], " ".join(p.get("keywords", []))]))
         for p in papers
     ]
     names = cluster_labels(texts, labels)
